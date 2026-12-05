@@ -13,6 +13,13 @@
   deadline: string;
 }
 
+export interface BidRecord {
+  auctionId: string;
+  vendorName: string;
+  price: number;
+  timestamp: string;
+}
+
 export const INITIAL_AUCTIONS: AuctionItem[] = [
   {
     id: "cup-16oz",
@@ -51,9 +58,18 @@ export const INITIAL_AUCTIONS: AuctionItem[] = [
     moq: 2,
     marketPrice: 42000,
     targetPrice: 31000,
-    currentBoxes: 185,
+    currentBoxes: 300,
     targetBoxes: 300,
-    storeCount: 39,
-    deadline: "2일 후 마감",
+    storeCount: 54,
+    deadline: "마감 완료",
   },
+];
+
+export const INITIAL_BIDS: BidRecord[] = [
+  { auctionId: "cup-16oz", vendorName: "OO패키지 도매", price: 51500, timestamp: "14:20" },
+  { auctionId: "cup-16oz", vendorName: "대한용기 물류", price: 48500, timestamp: "16:05" },
+  { auctionId: "pp-bowl-105", vendorName: "성산유통", price: 39000, timestamp: "11:40" },
+  { auctionId: "pos-paper-79", vendorName: "경남오피스", price: 33000, timestamp: "09:15" },
+  { auctionId: "pos-paper-79", vendorName: "부산포스총판", price: 31500, timestamp: "13:30" },
+  { auctionId: "pos-paper-79", vendorName: "창원페이퍼", price: 29800, timestamp: "17:50" },
 ];

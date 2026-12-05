@@ -1,28 +1,26 @@
 ﻿"use client";
 
-import { useState } from "react";
-import { INITIAL_AUCTIONS } from "../../lib/data";
-
-interface BidRecord {
-  auctionId: string;
-  vendorName: string;
-  price: number;
-}
+import { useState, useEffect } from "react";
+import { INITIAL_AUCTIONS, INITIAL_BIDS, BidRecord } from "../../lib/data";
 
 export default function AdminPage() {
   const [password, setPassword] = useState("");
   const [isAuthed, setIsAuthed] = useState(false);
 
-  const [bids, setBids] = useState<BidRecord[]>([
-    { auctionId: "cup-16oz", vendorName: "OO패키지 도매", price: 51500 },
-    { auctionId: "cup-16oz", vendorName: "대한용기 물류", price: 48500 },
-    { auctionId: "pp-bowl-105", vendorName: "성산유통", price: 39000 },
-  ]);
+  const [bids, setBids] = useState<BidRecord[]>(INITIAL_BIDS);
+  const [closedIds, setClosedIds] = useState<string[]>(["pos-paper-79"]);
 
   const [newAuctionId, setNewAuctionId] = useState(INITIAL_AUCTIONS[0].id);
   const [newVendor, setNewVendor] = useState("");
   const [newPrice, setNewPrice] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
+
+  useEffect(() => {
+    const savedBids = localStorage.getItem("b2b_bids");
+    const savedClosed = localStorage.getItem("b2b_closed");
+    if (savedBids) setBids(JSON.parse(savedBids));
+    if (savedClosed) setClosedIds(JSON.parse(savedClosed));
+  }, []);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,13 +34,20 @@ export default function AdminPage() {
   const handleAddBid = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newVendor.trim() || !Number(newPrice)) return;
-    setBids([...bids, { auctionId: newAuctionId, vendorName: newVendor, price: Number(newPrice) }]);
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const updated = [...bids, { auctionId: newAuctionId, vendorName: newVendor, price: Number(newPrice), timestamp: timeStr }];
+    setBids(updated);
+    localStorage.setItem("b2b_bids", JSON.stringify(updated));
     setNewVendor("");
     setNewPrice("");
   };
 
-  const handleAward = (title: string, vendor: string, price: number) => {
-    setStatusMsg(`[낙찰 확정] "${title}" → ${vendor} (${price.toLocaleString()}원) 낙찰 및 자동결제 트리거 완료.`);
+  const handleAward = (auctionId: string, title: string, vendor: string, price: number) => {
+    const updatedClosed = Array.from(new Set([...closedIds, auctionId]));
+    setClosedIds(updatedClosed);
+    localStorage.setItem("b2b_closed", JSON.stringify(updatedClosed));
+    setStatusMsg(`[낙찰 확정 및 전체 공개 완료] "${title}" → ${vendor} (${price.toLocaleString()}원). 이제 메인 화면에서 전체 입찰 내역이 공개됩니다.`);
   };
 
   const handleDownloadCSV = () => {
@@ -60,7 +65,7 @@ export default function AdminPage() {
     return (
       <div className="max-w-sm mx-auto bg-white border border-slate-200 rounded-2xl p-6 shadow-sm mt-10">
         <h1 className="text-lg font-extrabold text-slate-900 mb-2">관리자 전용 (비공개 입찰실)</h1>
-        <p className="text-xs text-slate-500 mb-4">도매상 입찰가 및 낙찰 관리는 대표자만 열람할 수 있습니다.</p>
+        <p className="text-xs text-slate-500 mb-4">진행 중인 도매상 입찰가는 대표자만 열람할 수 있습니다.</p>
         <form onSubmit={handleLogin} className="space-y-3">
           <input
             type="password"
@@ -82,7 +87,7 @@ export default function AdminPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">대표자 전용 관리자 대시보드</h1>
-          <p className="text-sm text-slate-500">비공개 도매상 입찰가 등록, 최저가 낙찰 확정 및 배송지 CSV 추출</p>
+          <p className="text-sm text-slate-500">비공개 입찰가 등록 → 최저가 낙찰 확정 시 메인에 전체 입찰 내역 공개</p>
         </div>
         <button onClick={handleDownloadCSV} className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2.5 rounded-xl">
           참여자 배송지 CSV 다운로드
@@ -93,7 +98,7 @@ export default function AdminPage() {
         <div className="bg-blue-50 border border-blue-200 text-blue-900 text-sm font-bold p-4 rounded-xl">{statusMsg}</div>
       )}
 
-      {/* 비공개 도매상 입찰가 수동/개별 등록 */}
+      {/* 비공개 도매상 입찰가 등록 */}
       <form onSubmit={handleAddBid} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
         <h2 className="text-base font-bold text-slate-900">도매상 비공개 입찰가 등록 (대표자 전용)</h2>
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -115,31 +120,34 @@ export default function AdminPage() {
             <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
               <tr>
                 <th className="p-4">품목명</th>
-                <th className="p-4">목표가</th>
+                <th className="p-4">누적 입찰</th>
                 <th className="p-4">현재 비공개 최저가 (업체명)</th>
-                <th className="p-4 text-right">낙찰 처리</th>
+                <th className="p-4 text-right">낙찰 및 공개</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {INITIAL_AUCTIONS.map((item) => {
+                const isClosed = closedIds.includes(item.id);
                 const itemBids = bids.filter((b) => b.auctionId === item.id).sort((a, b) => a.price - b.price);
                 const lowest = itemBids[0];
                 return (
                   <tr key={item.id} className="hover:bg-slate-50">
                     <td className="p-4 font-bold text-slate-900">{item.title}</td>
-                    <td className="p-4 text-slate-600">{item.targetPrice.toLocaleString()}원</td>
+                    <td className="p-4 text-slate-600">{itemBids.length}건</td>
                     <td className="p-4 font-extrabold text-blue-600">
                       {lowest ? `${lowest.price.toLocaleString()}원 (${lowest.vendorName})` : "입찰 대기 중"}
                     </td>
                     <td className="p-4 text-right">
-                      {lowest && (
+                      {isClosed ? (
+                        <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1.5 rounded-lg">낙찰 및 공개 완료</span>
+                      ) : lowest ? (
                         <button
-                          onClick={() => handleAward(item.title, lowest.vendorName, lowest.price)}
+                          onClick={() => handleAward(item.id, item.title, lowest.vendorName, lowest.price)}
                           className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg"
                         >
                           최저가 낙찰 확정
                         </button>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 );
