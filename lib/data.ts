@@ -4,7 +4,6 @@
   title: string;
   spec: string;
   qualityStandard: string;
-  region: string;
   moq: number;
   marketPrice: number;
   targetPrice: number;
@@ -34,7 +33,6 @@ export const INITIAL_AUCTIONS: AuctionItem[] = [
     title: "16oz 투명 PET 테이크아웃 컵 + 뚜껑 세트",
     spec: "1박스 = 1,000개입 (92파이)",
     qualityStandard: "개당 중량 12.5g 이상 · 국내산 식품용 PET 원료",
-    region: "경남/부산권 직배송",
     moq: 3,
     marketPrice: 68000,
     targetPrice: 49000,
@@ -49,7 +47,6 @@ export const INITIAL_AUCTIONS: AuctionItem[] = [
     title: "전자레인지 가능 PP 국물용기 (중) + 뚜껑",
     spec: "1박스 = 600개입 (고강도)",
     qualityStandard: "내열온도 120℃ 인증 · 뚜껑 누수 방지 밀폐형",
-    region: "전국 택배/화물",
     moq: 3,
     marketPrice: 54000,
     targetPrice: 39500,
@@ -64,7 +61,6 @@ export const INITIAL_AUCTIONS: AuctionItem[] = [
     title: "포스기/키오스크 영수증 감열지 (79x70)",
     spec: "1박스 = 50롤 (고감도 무분진)",
     qualityStandard: "BPA-Free 인증 · 58g/㎡ 고밀도 국산 원지",
-    region: "경남/부산권 직배송",
     moq: 2,
     marketPrice: 42000,
     targetPrice: 31000,

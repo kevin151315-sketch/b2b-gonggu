@@ -9,6 +9,11 @@ export default function HomePage() {
   const [role, setRole] = useState<UserRole>("buyer");
   const [category, setCategory] = useState<string>("전체");
 
+  // 공구/입찰 데이터 (실제 참여 시 매장 수와 박스 수 자동 반영)
+  const [auctions, setAuctions] = useState<AuctionItem[]>(INITIAL_AUCTIONS);
+  const [bids, setBids] = useState<BidRecord[]>(INITIAL_BIDS);
+  const [closedIds, setClosedIds] = useState<string[]>(["pos-paper-79"]);
+
   // 모달 상태
   const [joinItem, setJoinItem] = useState<AuctionItem | null>(null);
   const [bidItem, setBidItem] = useState<AuctionItem | null>(null);
@@ -29,25 +34,39 @@ export default function HomePage() {
   const [agreeEscrowFee, setAgreeEscrowFee] = useState(false);
   const [bidDone, setBidDone] = useState(false);
 
-  // 공구/입찰 데이터
-  const [bids, setBids] = useState<BidRecord[]>(INITIAL_BIDS);
-  const [closedIds, setClosedIds] = useState<string[]>(["pos-paper-79"]);
-
   // 품목 요청 폼
   const [reqProduct, setReqProduct] = useState("");
   const [reqPrice, setReqPrice] = useState("");
   const [reqSent, setReqSent] = useState(false);
 
   useEffect(() => {
+    const savedAuctions = localStorage.getItem("b2b_auctions_v2");
     const savedBids = localStorage.getItem("b2b_bids_v2");
     const savedClosed = localStorage.getItem("b2b_closed_v2");
+    if (savedAuctions) setAuctions(JSON.parse(savedAuctions));
     if (savedBids) setBids(JSON.parse(savedBids));
     if (savedClosed) setClosedIds(JSON.parse(savedClosed));
   }, []);
 
+  // 실시간 자동 계산 1: 전체 참여 매장 수
+  const totalParticipatingStores = auctions.reduce((sum, item) => sum + item.storeCount, 0);
+
+  // 실시간 자동 계산 2: 실제 데이터 기반 평균 단가 절감률 (%)
+  const avgDiscountRate = (() => {
+    if (auctions.length === 0) return "0.0";
+    const totalRate = auctions.reduce((sum, item) => {
+      const isClosed = closedIds.includes(item.id);
+      const itemBids = bids.filter((b) => b.auctionId === item.id).sort((a, b) => a.price - b.price);
+      const appliedPrice = isClosed && itemBids[0] ? itemBids[0].price : item.targetPrice;
+      const rate = ((item.marketPrice - appliedPrice) / item.marketPrice) * 100;
+      return sum + rate;
+    }, 0);
+    return (totalRate / auctions.length).toFixed(1);
+  })();
+
   const filtered = category === "전체"
-    ? INITIAL_AUCTIONS
-    : INITIAL_AUCTIONS.filter((item) => item.category === category);
+    ? auctions
+    : auctions.filter((item) => item.category === category);
 
   const openJoinModal = (item: AuctionItem) => {
     setJoinItem(item);
@@ -72,7 +91,16 @@ export default function HomePage() {
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canJoinSubmit) return;
+    if (!joinItem || !canJoinSubmit) return;
+
+    // 실제 참여 시 매장 수(+1)와 누적 박스 수(+boxes) 자동 증가
+    const updatedAuctions = auctions.map((a) =>
+      a.id === joinItem.id
+        ? { ...a, storeCount: a.storeCount + 1, currentBoxes: a.currentBoxes + boxes }
+        : a
+    );
+    setAuctions(updatedAuctions);
+    localStorage.setItem("b2b_auctions_v2", JSON.stringify(updatedAuctions));
     setJoinDone(true);
   };
 
@@ -114,7 +142,6 @@ export default function HomePage() {
       {/* 상단 통합 네비게이션 바 */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          {/* 좌측: 로고 + 메뉴 */}
           <div className="flex items-center gap-6">
             <a href="/" className="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
@@ -136,9 +163,7 @@ export default function HomePage() {
             </nav>
           </div>
 
-          {/* 우측: 계정 프로필 + 역할 전환 */}
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* 모바일용 품목 요청 버튼 */}
             <button
               onClick={() => { setReqSent(false); setShowRequestModal(true); }}
               className="md:hidden text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-lg"
@@ -146,7 +171,6 @@ export default function HomePage() {
               + 품목요청
             </button>
 
-            {/* 현재 로그인 사업장 정보 + 전환 토글 */}
             <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
               <button
                 onClick={() => setRole("buyer")}
@@ -179,7 +203,7 @@ export default function HomePage() {
 
       {/* 메인 콘텐츠 */}
       <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        {/* 슬림 요약 배너 (한눈에 들어오는 핵심 정보) */}
+        {/* 슬림 요약 배너 (실시간 자동 계산 지표 적용) */}
         <section className="bg-slate-900 text-white rounded-2xl px-6 py-5 sm:px-8 sm:py-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
@@ -192,20 +216,20 @@ export default function HomePage() {
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
               {role === "buyer"
-                ? "매장 필수 소모품, 뭉쳐서 역경매로 최대 28% 절감"
+                ? "매장 필수 소모품, 뭉쳐서 역경매로 단가를 낮추세요"
                 : "영업비 없이 확정된 대량 물량, 비공개 최저가로 낙찰받으세요"}
             </h1>
           </div>
 
           <div className="flex items-center gap-6 border-t md:border-t-0 border-slate-800 pt-3 md:pt-0 shrink-0">
             <div>
-              <p className="text-[11px] text-slate-400">이번 주 참여 매장</p>
-              <p className="text-lg font-extrabold text-white">164곳</p>
+              <p className="text-[11px] text-slate-400">실시간 참여 매장</p>
+              <p className="text-lg font-extrabold text-white">{totalParticipatingStores.toLocaleString()}곳</p>
             </div>
             <div className="w-px h-8 bg-slate-800" />
             <div>
               <p className="text-[11px] text-slate-400">평균 단가 절감</p>
-              <p className="text-lg font-extrabold text-emerald-400">26.4%</p>
+              <p className="text-lg font-extrabold text-emerald-400">{avgDiscountRate}%</p>
             </div>
           </div>
         </section>
@@ -230,7 +254,7 @@ export default function HomePage() {
           <span className="text-xs font-semibold text-slate-400 shrink-0">총 {filtered.length}개 품목</span>
         </div>
 
-        {/* 공구 카드 그리드 (고시인성 클린 디자인) */}
+        {/* 공구 카드 그리드 (지역 표기 제외) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((item) => {
             const isClosed = closedIds.includes(item.id);
@@ -250,15 +274,13 @@ export default function HomePage() {
                 }`}
               >
                 <div className="space-y-4">
-                  {/* 상단 메타 */}
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-500">{item.category} · {item.region}</span>
+                    <span className="font-semibold text-slate-500">{item.category}</span>
                     <span className={`font-bold px-2.5 py-0.5 rounded-full ${isClosed ? "bg-emerald-100 text-emerald-700" : "bg-orange-50 text-orange-600"}`}>
                       {isClosed ? "낙찰 완료" : item.deadline}
                     </span>
                   </div>
 
-                  {/* 타이틀 & 스펙 */}
                   <div>
                     <h3 className="font-extrabold text-base sm:text-lg text-slate-900 leading-snug mb-1">
                       {item.title}
@@ -269,7 +291,6 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  {/* 핵심 가격 영역 */}
                   <div className="pt-3 border-t border-slate-100">
                     <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
                       <span>{isClosed ? "최종 낙찰가 (박스당)" : "목표 공동구매가 (박스당)"}</span>
@@ -285,7 +306,6 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  {/* 진행률 & 비공개 입찰 카운트 */}
                   <div className="space-y-2 pt-1">
                     <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                       <div
@@ -302,7 +322,6 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* 하단 액션 버튼 */}
                 <div className="mt-6">
                   {isClosed ? (
                     <button
@@ -385,7 +404,7 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 모달 2: 소상공인 참여 */}
+      {/* 모달 2: 소상공인 참여 (지역 표기 제거) */}
       {joinItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl my-8">
@@ -395,7 +414,7 @@ export default function HomePage() {
                 <h3 className="text-xl font-extrabold text-slate-900">공동구매 참여 예약 완료</h3>
                 <p className="text-sm text-slate-600">
                   {joinItem.title} ({boxes}박스) 신청이 완료되었습니다.<br />
-                  낙찰 확정 시 최종 낙찰 도매상의 사업자 정보와 전체 입찰 내역이 공개됩니다.
+                  실시간 참여 매장 수와 누적 수량에 즉시 반영되었습니다.
                 </p>
                 <button onClick={() => setJoinItem(null)} className="w-full bg-slate-900 text-white text-sm font-bold py-3 rounded-xl">
                   확인
@@ -405,7 +424,7 @@ export default function HomePage() {
               <form onSubmit={handleJoin} className="space-y-4">
                 <div className="flex justify-between items-start gap-2">
                   <div>
-                    <span className="text-xs font-bold text-blue-600">{joinItem.region}</span>
+                    <span className="text-xs font-bold text-blue-600">{joinItem.category}</span>
                     <h3 className="text-lg font-extrabold text-slate-900">{joinItem.title}</h3>
                   </div>
                   <button type="button" onClick={() => setJoinItem(null)} className="text-slate-400 hover:text-slate-900 text-xl font-bold px-2">✕</button>
@@ -468,7 +487,7 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 모달 3: 도매상 비공개 입찰 */}
+      {/* 모달 3: 도매상 비공개 입찰 (지역 표기 제거) */}
       {bidItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl my-8">
@@ -495,7 +514,7 @@ export default function HomePage() {
                 </div>
 
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1">
-                  <p className="font-bold text-slate-800">취합 물량: {bidItem.currentBoxes}박스 ({bidItem.region})</p>
+                  <p className="font-bold text-slate-800">취합 물량: {bidItem.currentBoxes}박스 ({bidItem.storeCount}개 매장)</p>
                   <p className="text-slate-600">필수 품질 기준: <strong>{bidItem.qualityStandard}</strong></p>
                 </div>
 
