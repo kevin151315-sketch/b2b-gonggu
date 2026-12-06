@@ -10,28 +10,18 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ko">
-      <body className="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased">
-        <header className="sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800">
-          <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
-            <Link href="/" className="font-extrabold text-lg tracking-tight flex items-center gap-2">
-              <span className="bg-blue-600 text-white text-xs px-2 py-0.5 rounded font-bold">B2B</span>
-              사장님공구
-            </Link>
-            <span className="text-xs text-slate-300 bg-slate-800 px-3 py-1 rounded-full">
-              사업자 전용 무료 공동구매
-            </span>
-          </div>
-        </header>
-
-        <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+      <body className="bg-[#F8FAFC] text-slate-900 min-h-screen flex flex-col antialiased selection:bg-blue-100">
+        <div className="flex-1 flex flex-col">
           {children}
-        </main>
+        </div>
 
-        <footer className="bg-slate-900 text-slate-400 text-xs border-t border-slate-800 mt-12">
-          <div className="max-w-5xl mx-auto px-4 py-8 space-y-2 leading-relaxed">
+        <footer className="bg-white text-slate-500 text-xs border-t border-slate-200 mt-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-2.5 leading-relaxed">
             <div className="flex justify-between items-center">
-              <p className="text-slate-200 font-semibold">사장님공구 B2B 소모품 공동구매 플랫폼</p>
-              <Link href="/admin" className="text-slate-600 hover:text-slate-400 transition">관리자</Link>
+              <p className="text-slate-900 font-bold text-sm">사장님공구 B2B</p>
+              <Link href="/admin" className="text-slate-400 hover:text-slate-700 font-medium transition">
+                관리자 페이지
+              </Link>
             </div>
             <p>
               [통신판매중개자 고지] 당사는 통신판매중개자이며 통신판매의 당사자가 아닙니다.
