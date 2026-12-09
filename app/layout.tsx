@@ -19,9 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-2.5 leading-relaxed">
             <div className="flex justify-between items-center">
               <p className="text-slate-900 font-bold text-sm">사장님공구 B2B</p>
-              <Link href="/admin" className="text-slate-400 hover:text-slate-700 font-medium transition">
-                관리자 페이지
-              </Link>
+              
             </div>
             <p>
               [통신판매중개자 고지] 당사는 통신판매중개자이며 통신판매의 당사자가 아닙니다.
