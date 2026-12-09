@@ -17,6 +17,7 @@ interface AuctionRow {
   target_price: number;
   target_boxes: number;
   deadline: string;
+  image_url?: string | null;
   status: string;
 }
 
@@ -41,6 +42,12 @@ interface BidRow {
   created_at: string;
 }
 
+function maskName(name: string) {
+  const trimmed = name.trim();
+  if (trimmed.length <= 2) return trimmed[0] + "*";
+  return trimmed.slice(0, 2) + "*" + trimmed.slice(3);
+}
+
 export default function HomePage() {
   const [role, setRole] = useState<UserRole>("buyer");
   const [category, setCategory] = useState<string>("전체");
@@ -56,15 +63,22 @@ export default function HomePage() {
   const [historyItem, setHistoryItem] = useState<AuctionRow | null>(null);
   const [showRequestModal, setShowRequestModal] = useState(false);
 
-  // 소상공인 참여 폼
+  // 소상공인 참여 폼 (4단계: 실제 정보 입력)
   const [boxes, setBoxes] = useState<number>(3);
+  const [storeName, setStoreName] = useState("");
+  const [storeBizNum, setStoreBizNum] = useState("");
+  const [storePhone, setStorePhone] = useState("");
+  const [storeAddress, setStoreAddress] = useState("");
   const [agreePrivacy, setAgreePrivacy] = useState(false);
   const [agreeNoReturn, setAgreeNoReturn] = useState(false);
   const [agreeBilling, setAgreeBilling] = useState(false);
   const [joinDone, setJoinDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // 도매상 입찰 폼
+  // 도매상 입찰 폼 (4단계: 실제 업체 정보 입력)
+  const [vendorName, setVendorName] = useState("");
+  const [vendorBizNum, setVendorBizNum] = useState("");
+  const [vendorPhone, setVendorPhone] = useState("");
   const [bidPrice, setBidPrice] = useState("");
   const [agreeVendorDisclosure, setAgreeVendorDisclosure] = useState(false);
   const [agreeQualityPenalty, setAgreeQualityPenalty] = useState(false);
@@ -72,7 +86,7 @@ export default function HomePage() {
   const [agreeEscrowFee, setAgreeEscrowFee] = useState(false);
   const [bidDone, setBidDone] = useState(false);
 
-  // 실물 샘플 사진 업로드 상태
+  // 실물 샘플 사진 업로드
   const [uploadingImg, setUploadingImg] = useState(false);
 
   // 품목 요청 폼
@@ -83,7 +97,7 @@ export default function HomePage() {
   const fetchAllData = useCallback(async () => {
     setLoading(true);
     const [aRes, pRes, bRes] = await Promise.all([
-      supabase.from("auctions").select("*").order("created_at", { ascending: true }),
+      supabase.from("auctions").select("*").order("created_at", { ascending: false }),
       supabase.from("participations").select("*"),
       supabase.from("bids").select("*").order("price", { ascending: true }),
     ]);
@@ -98,10 +112,8 @@ export default function HomePage() {
     fetchAllData();
   }, [fetchAllData]);
 
-  // 실시간 통계 1: 전체 참여 건수
   const totalParticipatingStores = participations.length;
 
-  // 실시간 통계 2: 평균 단가 절감률
   const avgDiscountRate = (() => {
     if (auctions.length === 0) return "0.0";
     const totalRate = auctions.reduce((sum, item) => {
@@ -113,7 +125,6 @@ export default function HomePage() {
     return (totalRate / auctions.length).toFixed(1);
   })();
 
-  // 실시간 통계 3: 재구매율 (2회 이상 참여 매장 / 전체 고유 매장)
   const repurchaseRate = (() => {
     const counts: Record<string, number> = {};
     participations.forEach((p) => {
@@ -149,13 +160,23 @@ export default function HomePage() {
     setAgreeEscrowFee(false);
   };
 
-  // 상한가 계산 (온라인 평균가 대비 최소 5% 저렴해야 입찰 가능)
   const maxAllowedBid = bidItem ? Math.floor(bidItem.market_price * 0.95) : 0;
   const numericBid = Number(bidPrice);
   const isBidUnderCeiling = numericBid > 0 && numericBid <= maxAllowedBid;
 
-  const canJoinSubmit = agreePrivacy && agreeNoReturn && agreeBilling && !submitting;
-  const canBidSubmit = isBidUnderCeiling && agreeVendorDisclosure && agreeQualityPenalty && agreeCert && agreeEscrowFee && !submitting;
+  const canJoinSubmit =
+    storeName.trim() !== "" &&
+    storeBizNum.trim() !== "" &&
+    storePhone.trim() !== "" &&
+    storeAddress.trim() !== "" &&
+    agreePrivacy && agreeNoReturn && agreeBilling && !submitting;
+
+  const canBidSubmit =
+    vendorName.trim() !== "" &&
+    vendorBizNum.trim() !== "" &&
+    vendorPhone.trim() !== "" &&
+    isBidUnderCeiling &&
+    agreeVendorDisclosure && agreeQualityPenalty && agreeCert && agreeEscrowFee && !submitting;
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,8 +185,10 @@ export default function HomePage() {
 
     const { error } = await supabase.from("participations").insert({
       auction_id: joinItem.id,
-      store_name: "카페 OO",
-      biz_number: "609-12-34567",
+      store_name: storeName.trim(),
+      biz_number: storeBizNum.trim(),
+      phone: storePhone.trim(),
+      address: storeAddress.trim(),
       boxes,
     });
 
@@ -185,10 +208,10 @@ export default function HomePage() {
 
     const { error } = await supabase.from("bids").insert({
       auction_id: bidItem.id,
-      vendor_name: "(주)인증도매상",
-      masked_name: "(주)인*도매상",
-      biz_number: "609-81-99887",
-      phone: "055-299-0011",
+      vendor_name: vendorName.trim(),
+      masked_name: maskName(vendorName),
+      biz_number: vendorBizNum.trim(),
+      phone: vendorPhone.trim(),
       price: numericBid,
     });
 
@@ -228,8 +251,8 @@ export default function HomePage() {
     e.preventDefault();
     if (!reqProduct.trim()) return;
     const { error } = await supabase.from("product_requests").insert({
-      product_name: reqProduct,
-      current_price: reqPrice || "미입력",
+      product_name: reqProduct.trim(),
+      current_price: reqPrice.trim() || "미입력",
     });
     if (error) {
       alert("요청 저장 실패: " + error.message);
@@ -242,7 +265,6 @@ export default function HomePage() {
 
   return (
     <>
-      {/* 상단 통합 네비게이션 바 */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
@@ -282,8 +304,7 @@ export default function HomePage() {
                 }`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${role === "buyer" ? "bg-blue-600" : "bg-slate-300"}`} />
-                <span className="hidden sm:inline">카페 OO (소상공인)</span>
-                <span className="sm:hidden">소상공인</span>
+                소상공인
               </button>
               <button
                 onClick={() => setRole("vendor")}
@@ -292,25 +313,19 @@ export default function HomePage() {
                 }`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${role === "vendor" ? "bg-orange-500" : "bg-slate-300"}`} />
-                <span className="hidden sm:inline">(주)인증도매상 (도매)</span>
-                <span className="sm:hidden">도매상</span>
+                도매상
               </button>
             </div>
           </div>
         </div>
       </header>
 
-      {/* 메인 콘텐츠 */}
       <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        {/* 슬림 요약 배너 */}
         <section className="bg-slate-900 text-white rounded-2xl px-6 py-5 sm:px-8 sm:py-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
               <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${role === "buyer" ? "bg-blue-500/20 text-blue-300" : "bg-orange-500/20 text-orange-300"}`}>
-                {role === "buyer" ? "소상공인 전용 · 실시간 DB 연동" : "승인 도매상 전용 · 블라인드 역경매"}
-              </span>
-              <span className="text-xs text-slate-400">
-                {role === "buyer" ? "카페 OO님 환영합니다" : "(주)인증도매상님 환영합니다"}
+                {role === "buyer" ? "소상공인 전용 · 실시간 공동구매" : "승인 도매상 전용 · 블라인드 역경매"}
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
@@ -342,7 +357,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 필터 바 */}
         <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
           <div className="flex gap-1.5 overflow-x-auto">
             {["전체", "카페", "배달음식점", "매장공통"].map((tab) => (
@@ -360,7 +374,6 @@ export default function HomePage() {
           <span className="text-xs font-semibold text-slate-400 shrink-0">총 {filtered.length}개 품목</span>
         </div>
 
-        {/* 공구 카드 그리드 */}
         {loading ? (
           <div className="text-center py-20 text-slate-400 text-sm font-bold">실시간 공동구매 데이터를 불러오는 중...</div>
         ) : (
@@ -381,65 +394,78 @@ export default function HomePage() {
               return (
                 <div
                   key={item.id}
-                  className={`bg-white rounded-2xl p-6 flex flex-col justify-between border transition-all duration-200 ${
+                  className={`bg-white rounded-2xl overflow-hidden flex flex-col justify-between border transition-all duration-200 ${
                     isClosed ? "border-slate-200 bg-slate-50/50" : "border-slate-200/90 hover:border-blue-500 hover:shadow-md"
                   }`}
                 >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-500">{item.category}</span>
-                      <span className={`font-bold px-2.5 py-0.5 rounded-full ${
-                        isClosed ? "bg-emerald-100 text-emerald-700" : isCancelled ? "bg-slate-200 text-slate-600" : "bg-orange-50 text-orange-600"
-                      }`}>
-                        {isClosed ? "낙찰 완료" : isCancelled ? "유찰(취소)" : item.deadline}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h3 className="font-extrabold text-base sm:text-lg text-slate-900 leading-snug mb-1">{item.title}</h3>
-                      <p className="text-xs text-slate-500">{item.spec} · 최소 {item.moq}박스</p>
-                      <div className="mt-2 space-y-1">
-                        <p className="text-[11px] text-slate-600 bg-slate-100/80 px-2.5 py-1.5 rounded-lg">
-                          품질 기준: {item.quality_standard}
-                        </p>
-                        <p className="text-[11px] font-semibold text-blue-700 bg-blue-50/70 px-2.5 py-1 rounded-lg">
-                          🛡️ 스펙 미달 무료반품 (수령 48시간 내 · 1줄 개봉 기준)
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-100">
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
-                        <span>{item.market_price_date} 온라인 평균가 대비</span>
-                        <span className="line-through">{item.market_price.toLocaleString()}원</span>
-                      </div>
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                          {displayPrice.toLocaleString()}<span className="text-sm font-bold ml-0.5">원</span>
-                        </span>
-                        <span className="text-sm font-extrabold text-blue-600">
-                          {discount}% 저렴
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 pt-1">
-                      <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all ${isClosed ? "bg-emerald-500" : "bg-blue-600"}`}
-                          style={{ width: `${percent}%` }}
+                  <div>
+                    {/* 대표 이미지 영역 (사이즈/형태 인지용) */}
+                    {item.image_url && (
+                      <div className="w-full h-44 bg-slate-100 border-b border-slate-100 overflow-hidden">
+                        <img
+                          src={item.image_url}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
                         />
                       </div>
+                    )}
+
+                    <div className="p-6 space-y-4">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-slate-700">{storeCount}곳 참여 ({currentBoxes}/{item.target_boxes}박스)</span>
-                        {!isClosed && !isCancelled && (
-                          <span className="text-slate-500 font-medium">🔒 입찰 {itemBids.length}곳</span>
-                        )}
+                        <span className="font-semibold text-slate-500">{item.category}</span>
+                        <span className={`font-bold px-2.5 py-0.5 rounded-full ${
+                          isClosed ? "bg-emerald-100 text-emerald-700" : isCancelled ? "bg-slate-200 text-slate-600" : "bg-orange-50 text-orange-600"
+                        }`}>
+                          {isClosed ? "낙찰 완료" : isCancelled ? "유찰(취소)" : item.deadline}
+                        </span>
+                      </div>
+
+                      <div>
+                        <h3 className="font-extrabold text-base sm:text-lg text-slate-900 leading-snug mb-1">{item.title}</h3>
+                        <p className="text-xs text-slate-500">{item.spec} · 최소 {item.moq}박스</p>
+                        <div className="mt-2 space-y-1">
+                          <p className="text-[11px] text-slate-600 bg-slate-100/80 px-2.5 py-1.5 rounded-lg">
+                            품질 기준: {item.quality_standard}
+                          </p>
+                          <p className="text-[11px] font-semibold text-blue-700 bg-blue-50/70 px-2.5 py-1 rounded-lg">
+                            🛡️ 스펙 미달 무료반품 (수령 48시간 내 · 1줄 개봉 기준)
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-100">
+                        <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                          <span>{item.market_price_date} 온라인 평균가 대비</span>
+                          <span className="line-through">{item.market_price.toLocaleString()}원</span>
+                        </div>
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                            {displayPrice.toLocaleString()}<span className="text-sm font-bold ml-0.5">원</span>
+                          </span>
+                          <span className="text-sm font-extrabold text-blue-600">
+                            {discount}% 저렴
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 pt-1">
+                        <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${isClosed ? "bg-emerald-500" : "bg-blue-600"}`}
+                            style={{ width: `${percent}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-700">{storeCount}곳 참여 ({currentBoxes}/{item.target_boxes}박스)</span>
+                          {!isClosed && !isCancelled && (
+                            <span className="text-slate-500 font-medium">🔒 입찰 {itemBids.length}곳</span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-6">
+                  <div className="px-6 pb-6">
                     {isClosed ? (
                       <button
                         onClick={() => setHistoryItem(item)}
@@ -485,8 +511,8 @@ export default function HomePage() {
             {reqSent ? (
               <div className="text-center py-6 space-y-4">
                 <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-2xl font-bold">✓</div>
-                <p className="text-sm font-bold text-slate-800">DB에 요청이 저장되었습니다!</p>
-                <p className="text-xs text-slate-500">동일 품목 수요가 모이면 다음 주 역경매로 오픈합니다.</p>
+                <p className="text-sm font-bold text-slate-800">요청이 접수되었습니다!</p>
+                <p className="text-xs text-slate-500">관리자 검토 후 수요가 많은 품목부터 역경매로 오픈합니다.</p>
                 <button onClick={() => setShowRequestModal(false)} className="w-full bg-slate-900 text-white text-sm font-bold py-3 rounded-xl">확인</button>
               </div>
             ) : (
@@ -514,15 +540,15 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 모달 2: 소상공인 참여 */}
+      {/* 모달 2: 소상공인 참여 (실제 매장 정보 입력) */}
       {joinItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl my-8">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
             {joinDone ? (
               <div className="text-center py-6 space-y-4">
                 <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-2xl font-bold">✓</div>
-                <h3 className="text-xl font-extrabold text-slate-900">실시간 DB 참여 완료</h3>
-                <p className="text-sm text-slate-600">{joinItem.title} ({boxes}박스) 신청이 서버에 정상 저장되었습니다.</p>
+                <h3 className="text-xl font-extrabold text-slate-900">공동구매 참여 완료</h3>
+                <p className="text-sm text-slate-600">{storeName} ({boxes}박스) 신청이 정상 접수되었습니다.</p>
                 <button onClick={() => setJoinItem(null)} className="w-full bg-slate-900 text-white text-sm font-bold py-3 rounded-xl">확인</button>
               </div>
             ) : (
@@ -548,10 +574,14 @@ export default function HomePage() {
                     <span>이번 예상 결제액</span>
                     <span className="font-extrabold text-slate-900 text-sm">{(boxes * joinItem.target_price).toLocaleString()}원</span>
                   </div>
-                  <div className="flex justify-between text-xs font-bold text-emerald-700">
-                    <span>매달 이용 시 연간 예상 절감액</span>
-                    <span>약 {((joinItem.market_price - joinItem.target_price) * boxes * 12).toLocaleString()}원 절약</span>
-                  </div>
+                </div>
+
+                {/* 실제 매장 정보 입력 */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <input type="text" required value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder="매장명 (예: 창원 OO카페)" className="border border-slate-300 rounded-xl px-3 py-2.5" />
+                  <input type="text" required value={storeBizNum} onChange={(e) => setStoreBizNum(e.target.value)} placeholder="사업자등록번호 (예: 609-12-34567)" className="border border-slate-300 rounded-xl px-3 py-2.5" />
+                  <input type="tel" required value={storePhone} onChange={(e) => setStorePhone(e.target.value)} placeholder="연락처 (예: 010-1234-5678)" className="border border-slate-300 rounded-xl px-3 py-2.5" />
+                  <input type="text" required value={storeAddress} onChange={(e) => setStoreAddress(e.target.value)} placeholder="배송지 주소" className="border border-slate-300 rounded-xl px-3 py-2.5" />
                 </div>
 
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
@@ -565,7 +595,7 @@ export default function HomePage() {
                   </label>
                   <label className="flex items-start gap-2 cursor-pointer">
                     <input type="checkbox" checked={agreeBilling} onChange={(e) => setAgreeBilling(e.target.checked)} className="mt-0.5" />
-                    <span>[필수] 목표가 이하 낙찰 시 <strong>등록된 빌링키 즉시 자동결제</strong> 동의 (제주/도서산간 추가 배송비 별도 합산)</span>
+                    <span>[필수] 목표가 이하 낙찰 시 결제 진행 동의 (제주/도서산간 추가 배송비 별도 합산)</span>
                   </label>
                 </div>
 
@@ -576,7 +606,7 @@ export default function HomePage() {
                     canJoinSubmit ? "bg-blue-600 hover:bg-blue-700 text-white" : "bg-slate-200 text-slate-400 cursor-not-allowed"
                   }`}
                 >
-                  {submitting ? "저장 중..." : "원클릭 공구 참여 확정"}
+                  {submitting ? "저장 중..." : "공구 참여 확정"}
                 </button>
               </form>
             )}
@@ -584,15 +614,15 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 모달 3: 도매상 비공개 입찰 (상한가 잠금 + 선입찰 후제출 인증 확약) */}
+      {/* 모달 3: 도매상 비공개 입찰 (실제 업체 정보 입력) */}
       {bidItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl my-8">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
             {bidDone ? (
               <div className="text-center py-6 space-y-4">
                 <div className="w-12 h-12 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center mx-auto text-2xl font-bold">✓</div>
-                <h3 className="text-xl font-extrabold text-slate-900">비공개 입찰 DB 접수 완료</h3>
-                <p className="text-sm text-slate-600">제안 단가({numericBid.toLocaleString()}원)가 서버에 암호화 접수되었습니다.</p>
+                <h3 className="text-xl font-extrabold text-slate-900">비공개 입찰 접수 완료</h3>
+                <p className="text-sm text-slate-600">{vendorName}님의 제안 단가({numericBid.toLocaleString()}원)가 암호화 접수되었습니다.</p>
                 <button onClick={() => setBidItem(null)} className="w-full bg-slate-900 text-white text-sm font-bold py-3 rounded-xl">확인</button>
               </div>
             ) : (
@@ -608,7 +638,12 @@ export default function HomePage() {
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1">
                   <p className="font-bold text-slate-800">입찰 상한가: {maxAllowedBid.toLocaleString()}원 이하 (온라인가 대비 최소 5% 절감)</p>
                   <p className="text-slate-600">필수 품질 기준: <strong>{bidItem.quality_standard}</strong></p>
-                  <p className="text-slate-500">※ 제주/도서산간 추가 배송비는 소상공인 결제 시 별도 합산 지급됩니다.</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <input type="text" required value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="공급사 상호명 (예: (주)대한포장)" className="border border-slate-300 rounded-xl px-3 py-2.5" />
+                  <input type="text" required value={vendorBizNum} onChange={(e) => setVendorBizNum(e.target.value)} placeholder="사업자등록번호" className="border border-slate-300 rounded-xl px-3 py-2.5" />
+                  <input type="tel" required value={vendorPhone} onChange={(e) => setVendorPhone(e.target.value)} placeholder="담당자/고객센터 연락처" className="sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2.5" />
                 </div>
 
                 <div>
@@ -622,7 +657,7 @@ export default function HomePage() {
                   />
                   {bidPrice && !isBidUnderCeiling && (
                     <p className="text-xs text-red-600 font-bold mt-1">
-                      온라인 최저가 경쟁력 확보를 위해 {maxAllowedBid.toLocaleString()}원 이하로만 입찰 가능합니다.
+                      {maxAllowedBid.toLocaleString()}원 이하로만 입찰 가능합니다.
                     </p>
                   )}
                 </div>
@@ -630,19 +665,19 @@ export default function HomePage() {
                 <div className="bg-orange-50/70 border border-orange-200 rounded-xl p-3.5 space-y-2 text-xs">
                   <label className="flex items-start gap-2 cursor-pointer">
                     <input type="checkbox" checked={agreeVendorDisclosure} onChange={(e) => setAgreeVendorDisclosure(e.target.checked)} className="mt-0.5" />
-                    <span>[필수] 낙찰 시 당사의 사업자 정보 공개 및 <strong>실물 샘플 사진(저울/라벨) 업로드</strong>에 동의합니다.</span>
+                    <span>[필수] 낙찰 시 사업자 정보 공개 및 <strong>실물 샘플 사진(저울/라벨) 업로드</strong>에 동의합니다.</span>
                   </label>
                   <label className="flex items-start gap-2 cursor-pointer">
                     <input type="checkbox" checked={agreeCert} onChange={(e) => setAgreeCert(e.target.checked)} className="mt-0.5" />
-                    <span>[필수] 식품위생법 정식 인증 제품이며, <strong>최초 낙찰 시 24시간 내 시험성적서/수입신고증 제출</strong>(1년 유효)에 동의합니다.</span>
+                    <span>[필수] 정식 인증 제품이며 <strong>최초 낙찰 시 24시간 내 서류 제출</strong>(1년 유효)에 동의합니다.</span>
                   </label>
                   <label className="flex items-start gap-2 cursor-pointer">
                     <input type="checkbox" checked={agreeQualityPenalty} onChange={(e) => setAgreeQualityPenalty(e.target.checked)} className="mt-0.5" />
-                    <span>[필수] 스펙 미달 상품 납품 시 전량 반품 및 왕복 배송비 부담에 동의합니다.</span>
+                    <span>[필수] 스펙 미달 납품 시 전량 반품 및 왕복 배송비 부담에 동의합니다.</span>
                   </label>
                   <label className="flex items-start gap-2 cursor-pointer">
                     <input type="checkbox" checked={agreeEscrowFee} onChange={(e) => setAgreeEscrowFee(e.target.checked)} className="mt-0.5" />
-                    <span>[필수] 중개수수료 6%(PG 수수료 포함) 차감 및 구매확정 후 에스크로 정산에 동의합니다.</span>
+                    <span>[필수] 중개수수료 6%(PG 포함) 차감 및 에스크로 정산에 동의합니다.</span>
                   </label>
                 </div>
 
@@ -661,7 +696,7 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 모달 4: 낙찰 결과 + 실물 샘플 사진 업로드/조회 + 전체 입찰 내역 */}
+      {/* 모달 4: 낙찰 결과 + 실물 샘플 사진 */}
       {historyItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 my-8 max-h-[90vh] overflow-y-auto">
@@ -691,7 +726,6 @@ export default function HomePage() {
                     <p className="text-slate-700"><strong>고객센터:</strong> {winner.phone} · <strong>누적 낙찰 {winCount}회</strong></p>
                   </div>
 
-                  {/* 실물 샘플 사진 영역 (반품 분쟁 기준) */}
                   <div className="border border-slate-200 rounded-xl p-4 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-extrabold text-slate-800">📸 출고 실물 샘플 사진 (반품 기준)</p>
@@ -705,7 +739,6 @@ export default function HomePage() {
                       </div>
                     )}
 
-                    {/* 도매상 로그인 상태일 때만 사진 업로드 버튼 노출 */}
                     {role === "vendor" && (
                       <label className="block w-full text-center bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold py-2.5 rounded-lg cursor-pointer transition">
                         {uploadingImg ? "사진 업로드 중..." : "낙찰 도매상 전용: 실물 샘플 사진 올리기"}
