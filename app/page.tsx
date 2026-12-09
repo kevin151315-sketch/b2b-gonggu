@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../lib/supabase";
@@ -560,6 +560,19 @@ export default function HomePage() {
                   </div>
                   <button type="button" onClick={() => setJoinItem(null)} className="text-slate-400 hover:text-slate-900 text-xl font-bold px-2">✕</button>
                 </div>
+
+                {joinItem.image_url && (
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-2 space-y-1.5">
+                    <img
+                      src={joinItem.image_url}
+                      alt={joinItem.title}
+                      className="w-full max-h-56 object-contain rounded-lg bg-white"
+                    />
+                    <p className="text-[11px] text-center text-slate-500 font-medium">
+                      ※ 규격 및 사이즈 참고용 대표 샘플 이미지
+                    </p>
+                  </div>
+                )}
 
                 <div className="bg-blue-50/70 border border-blue-100 rounded-xl p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
