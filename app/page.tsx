@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../lib/supabase";
@@ -104,7 +104,7 @@ export default function HomePage() {
   const [signupCompany, setSignupCompany] = useState("");
   const [signupBizNum, setSignupBizNum] = useState("");
   const [signupPhone, setSignupPhone] = useState("");
-  const [signupAddress, setSignupAddress] = useState("");
+  const [signupAddress, setSignupAddress] = useState("");`n  const [signupBizCertFile, setSignupBizCertFile] = useState<File | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
   // 소상공인 참여 폼
