@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 
@@ -49,7 +49,7 @@ export default function FooterLegal() {
             </p>
           </div>
 
-          <p className="text-[11px] text-slate-400">© {new Date().getFullYear()} {BIZ_INFO.companyName}. All rights reserved.</p>
+          <p className="text-[11px] text-slate-400">© 2026 {BIZ_INFO.companyName}. All rights reserved.</p>
         </div>
       </footer>
 
